@@ -1,0 +1,511 @@
+{
+  "info": {
+    "_postman_id": "f2316842-0b60-434f-9530-3833c5372580",
+    "name": "Saldos Online API Testing",
+    "description": "StartFragment\n\n# Saldos Online API Testing\n\nColección desarrollada para validar endpoints de consulta de cuentas mediante CBU.\n\n## Funcionalidades cubiertas\n\n✓ Consulta por un CBU  \n✓ Consulta por múltiples CBU  \n✓ Casos negativos  \n✓ Validación de autenticación  \n✓ Validación de tiempos de respuesta\n\n## Tecnologías\n\n- Postman\n    \n- JavaScript\n    \n\n## Casos implementados\n\n### Happy Path\n\n- Obtener cuenta por CBU\n    \n- Obtener múltiples cuentas\n    \n\n### Casos negativos\n\n- CBU vacío\n    \n- CBU inválido\n    \n- Credenciales inválidas\n    \n\n## Validaciones implementadas\n\n- Código HTTP esperado\n    \n- Respuesta no vacía\n    \n- Tiempo de respuesta < 2 segundos\n    \n\nEndFragment",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "43655138"
+  },
+  "item": [
+    {
+      "name": "Accounts",
+      "item": [
+        {
+          "name": "GET - Cuenta por un CBU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code es 200\", function () {\r\n\r\n    pm.response.to.have.status(200);\r\n\r\n});\r\n\r\n// Valida la estructura de la respuesta contemplando ambas variantes confirmadas como válidas por Interbanking:\r\n// (a) Balances.Accounts presente (con o sin cuentas resueltas), o\r\n// (b) Balances ausente cuando ningún CBU pudo resolverse (solo Errors.CBUs)\r\npm.test(\"La estructura de la respuesta es válida según el esquema confirmado\", function () {\r\n    let body = pm.response.json();\r\n\r\n    if (body.hasOwnProperty(\"Balances\")) {\r\n        pm.expect(body.Balances).to.have.property(\"Accounts\");\r\n        pm.expect(body.Balances.Accounts).to.be.an(\"array\");\r\n    }\r\n\r\n    if (body.hasOwnProperty(\"Errors\")) {\r\n        pm.expect(body.Errors).to.have.property(\"CBUs\");\r\n        pm.expect(body.Errors.CBUs).to.be.an(\"array\");\r\n    }\r\n\r\n    // Al menos una de las dos claves debe existir\r\n    pm.expect(body.hasOwnProperty(\"Balances\") || body.hasOwnProperty(\"Errors\")).to.be.true;\r\n});\r\n\r\n\r\n\r\n\r\npm.test(\"Si existen cuentas resueltas, la lista no está vacía\", function () {\r\n    let body = pm.response.json();\r\n    if (body.Balances && body.Balances.Accounts && body.Balances.Accounts.length > 0) {\r\n        pm.expect(body.Balances.Accounts.length).to.be.greaterThan(0);\r\n    } else {\r\n        pm.expect(body.Errors && body.Errors.CBUs && body.Errors.CBUs.length > 0).to.be.true;\r\n    }\r\n});\r\n\r\npm.test(\"Tiempo respuesta <2 segundos\",function(){\r\n\r\n    pm.expect(\r\n        pm.response.responseTime\r\n    ).to.be.below(2000);\r\n\r\n});\r\n\r\n// Verifica que cada cuenta cumpla con los tipos de dato definidos en la spec v2.4\r\npm.test(\"Los campos de cada cuenta tienen el tipo de dato correcto\", function () {\r\n    let body = pm.response.json();\r\n\r\n    if (body.Balances && body.Balances.Accounts) {\r\n        body.Balances.Accounts.forEach(function (account) {\r\n            pm.expect(account.balance.accountBalance).to.be.a(\"number\");\r\n            pm.expect(account.balance.ruleBalance).to.be.a(\"number\");\r\n            pm.expect(account.currency).to.be.a(\"string\");\r\n            pm.expect(account.iban).to.be.a(\"string\");\r\n            pm.expect(account.accountNumber).to.be.a(\"string\");\r\n            pm.expect(account.accountType).to.be.a(\"string\");\r\n        });\r\n    }\r\n});\r\n\r\n"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key}}"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list={{single_cbu}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": "{{single_cbu}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Sin autorización (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Verifica que la API devuelva 403 cuando el usuario/proceso no tiene permisos suficientes\r",
+                  "pm.test(\"Status code es 403\", function () {\r",
+                  "    pm.response.to.have.status(403);\r",
+                  "});\r",
+                  "\r",
+                  "// Según la spec, el 403 no debe traer contenido en el body\r",
+                  "pm.test(\"El body está vacío\", function () {\r",
+                  "    pm.expect(pm.response.text()).to.be.empty;\r",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "{{app_id_sin_permisos}}",
+                "type": "text"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key_sin_permisos}}",
+                "type": "text"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list={{single_cbu}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": "{{single_cbu}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Caso Mixto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "\r\n\r\n// Verifica que la respuesta del caso mixto (CBU válido + CBU inválido) devuelva HTTP 200\r\npm.test(\"Status code es 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\n\r\n\r\n// Verifica que Balances.Accounts sea un array y que cada cuenta tenga el esquema completo\r\n// (balance.accountBalance, balance.ruleBalance, currency, iban, accountNumber, accountType)\r\npm.test(\"Balances.Accounts es un array con cuentas completas\", function () {\r\n    let body = pm.response.json();\r\n    pm.expect(body.Balances.Accounts).to.be.an(\"array\");\r\n\r\n    body.Balances.Accounts.forEach(function (account) {\r\n        pm.expect(account).to.have.property(\"balance\");\r\n        pm.expect(account.balance).to.have.property(\"accountBalance\");\r\n        pm.expect(account.balance).to.have.property(\"ruleBalance\");\r\n        pm.expect(account).to.have.property(\"currency\");\r\n        pm.expect(account).to.have.property(\"iban\");\r\n        pm.expect(account).to.have.property(\"accountNumber\");\r\n        pm.expect(account).to.have.property(\"accountType\"); \r\n\r\n        pm.expect(account.balance.accountBalance).to.be.a(\"number\");\r\n        pm.expect(account.balance.ruleBalance).to.be.a(\"number\");\r\n        pm.expect(account.currency).to.be.a(\"string\");\r\n        pm.expect(account.iban).to.be.a(\"string\");\r\n        pm.expect(account.accountNumber).to.be.a(\"string\");\r\n        pm.expect(account.accountType).to.be.a(\"string\");\r\n    });\r\n});\r\n\r\n\r\n\r\n\r\n\r\n\r\n"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key}}"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list={{single_cbu}},12345,9999999999999999999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": "{{single_cbu}},12345,9999999999999999999999"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - Varias cuentas por CBU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {\r\n\r\n    pm.response.to.have.status(200);\r\n\r\n});\r\n\r\npm.test(\"La lista de cuentas tiene más de un elemento\", function(){\r\n    let body = pm.response.json();\r\n    pm.expect(body.Balances.Accounts).to.be.an(\"array\");\r\n    pm.expect(body.Balances.Accounts.length).to.be.greaterThan(1);\r\n});\r\n\r\n// Verifica que cada cuenta cumpla con los tipos de dato definidos en la spec v2.4\r\npm.test(\"Los campos de cada cuenta tienen el tipo de dato correcto\", function () {\r\n    let body = pm.response.json();\r\n\r\n    if (body.Balances && body.Balances.Accounts) {\r\n        body.Balances.Accounts.forEach(function (account) {\r\n            pm.expect(account.balance.accountBalance).to.be.a(\"number\");\r\n            pm.expect(account.balance.ruleBalance).to.be.a(\"number\");\r\n            pm.expect(account.currency).to.be.a(\"string\");\r\n            pm.expect(account.iban).to.be.a(\"string\");\r\n            pm.expect(account.accountNumber).to.be.a(\"string\");\r\n            pm.expect(account.accountType).to.be.a(\"string\");\r\n        });\r\n    }\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key}}"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list={{multiple_cbu}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": "{{multiple_cbu}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - CBU inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Debe retornar 404\", function(){\r",
+                  "\r",
+                  "    pm.response.to.have.status(404);\r",
+                  "\r",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "{{app_id}}",
+                "type": "text"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key}}",
+                "type": "text"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list={{invalid_cbu}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": "{{invalid_cbu}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET - CBU vacío",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Retorna error\", function () {\r\n\r\n    pm.response.to.have.status(500);\r\n\r\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key}}"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "GET - Credenciales inválidas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Debe retornar 401\", function(){\r",
+                  "\r",
+                  "    pm.response.to.have.status(401);\r",
+                  "\r",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "123456",
+                "type": "text"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key}}",
+                "type": "text"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list={{single_cbu}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": "{{single_cbu}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Performance",
+      "item": [
+        {
+          "name": "GET - Carga con múltiples CBU (CSV)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code es 200\", function () {\r\n\r\n    pm.response.to.have.status(200);\r\n\r\n});\r\n\r\n\r\n// Valida la estructura de la respuesta contemplando ambas variantes confirmadas como válidas por Interbanking:\r\n// (a) Balances.Accounts presente (con o sin cuentas resueltas), o\r\n// (b) Balances ausente cuando ningún CBU pudo resolverse (solo Errors.CBUs)\r\npm.test(\"La estructura de la respuesta es válida según el esquema confirmado\", function () {\r\n    let body = pm.response.json();\r\n\r\n    if (body.hasOwnProperty(\"Balances\")) {\r\n        pm.expect(body.Balances).to.have.property(\"Accounts\");\r\n        pm.expect(body.Balances.Accounts).to.be.an(\"array\");\r\n    }\r\n\r\n    if (body.hasOwnProperty(\"Errors\")) {\r\n        pm.expect(body.Errors).to.have.property(\"CBUs\");\r\n        pm.expect(body.Errors.CBUs).to.be.an(\"array\");\r\n    }\r\n\r\n    // Al menos una de las dos claves debe existir\r\n    pm.expect(body.hasOwnProperty(\"Balances\") || body.hasOwnProperty(\"Errors\")).to.be.true;\r\n});\r\n\r\n\r\npm.test(\"Si existen cuentas resueltas, la lista no está vacía\", function () {\r\n    let body = pm.response.json();\r\n    if (body.Balances && body.Balances.Accounts && body.Balances.Accounts.length > 0) {\r\n        pm.expect(body.Balances.Accounts.length).to.be.greaterThan(0);\r\n    } else {\r\n        pm.expect(body.Errors && body.Errors.CBUs && body.Errors.CBUs.length > 0).to.be.true;\r\n    }\r\n});\r\n\r\n\r\n\r\npm.test(\"Los campos de cada cuenta tienen el tipo de dato correcto\", function () {\r\n    let body = pm.response.json();\r\n\r\n    if (body.Balances && body.Balances.Accounts) {\r\n        body.Balances.Accounts.forEach(function (account) {\r\n            pm.expect(account.balance.accountBalance).to.be.a(\"number\");\r\n            pm.expect(account.balance.ruleBalance).to.be.a(\"number\");\r\n            pm.expect(account.currency).to.be.a(\"string\");\r\n            pm.expect(account.iban).to.be.a(\"string\");\r\n            pm.expect(account.accountNumber).to.be.a(\"string\");\r\n            pm.expect(account.accountType).to.be.a(\"string\");\r\n        });\r\n    }\r\n});\r\n\r\n\r\n// Verifica que el tiempo de respuesta se mantenga dentro de un umbral aceptable bajo ejecuciones repetidas\r\npm.test(\"Tiempo de respuesta aceptable\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(2000); // ajustar según SLA acordado\r\n});\r\n"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "app_id",
+                "value": "{{app_id}}"
+              },
+              {
+                "key": "app_key",
+                "value": "{{app_key}}"
+              },
+              {
+                "key": "id_channel",
+                "value": "{{id_channel}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/red/v1/pass/ecyp/accounts?cbu_list={{csv_cbu}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "red",
+                "v1",
+                "pass",
+                "ecyp",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "cbu_list",
+                  "value": "{{csv_cbu}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "apikey"
+  }
+}

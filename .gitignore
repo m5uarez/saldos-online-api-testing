@@ -1,0 +1,14 @@
+# Archivos de entorno con datos reales (nunca subir credenciales reales)
+*.postman_environment.json
+!environment/SaldosOnline-PreProd-QNet.postman_environment.json
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editor / IDE
+.vscode/
+
+# Reportes generados (si en el futuro corrés Newman)
+reports/*.html
+newman/
